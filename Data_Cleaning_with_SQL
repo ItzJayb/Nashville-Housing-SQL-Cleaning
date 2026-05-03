@@ -1,0 +1,131 @@
+USE PORTFOLIO
+
+SELECT *
+FROM Housing_Data
+
+--Standard Date Format 
+SELECT Saledate, CAST(Saledate AS Date) 
+from Housing_Data
+
+Update Housing_Data
+Set Saledate = CAST(Saledate AS Date) 
+
+
+------------------------------------------------------------------------
+--Pupulate Property Address where the PropertyAddress ISNULL
+------------------------------------------------------------------------
+SELECT * FROM Housing_Data
+
+UPDATE a
+SET a.propertyAddress = ISNULL(a.PropertyAddress,b.PropertyAddress)
+FROM Housing_Data as a
+JOIN Housing_Data as b
+	ON a.ParcelID = b.ParcelID
+	and a.UniqueID <> b.UniqueID
+WHERE a.PropertyAddress IS NULL
+
+
+
+------------------------------------------------------------------------
+--BREAKING PROPERTTADDRESS TO (ADDRESS, CITY & STATE)
+------------------------------------------------------------------------
+SELECT 
+SUBSTRING(PropertyAddress,1,CHARINDEX(',',PropertyAddress) -1) as New_Address,
+SUBSTRING(PropertyAddress,CHARINDEX(',',PropertyAddress) +1, LEN(PropertyAddress)) as City
+From Housing_Data
+
+ALTER TABLE Housing_Data
+Add New_Addresses Varchar(50)
+
+UPdate Housing_Data 
+Set New_Addresses = SUBSTRING(PropertyAddress,1,CHARINDEX(',',PropertyAddress) -1)
+
+
+ALTER TABLE Housing_Data
+Add City Varchar(50)
+
+Update Housing_Data 
+Set City = SUBSTRING(PropertyAddress,CHARINDEX(',',PropertyAddress) +1, LEN(PropertyAddress))
+
+
+
+------------------------------------------------------------------------
+--BREAKING Owner Address TO (ADDRESS, CITY & STATE)
+------------------------------------------------------------------------
+Select OwnerAddress from Housing_Data
+
+SELECT 
+PARSENAME(REPLACE(OwnerAddress,',','.'),3),
+PARSENAME(REPLACE(OwnerAddress,',','.'),2),
+PARSENAME(REPLACE(OwnerAddress,',','.'),1)
+FROM Housing_Data
+
+ALTER TABLE Housing_Data
+Add OwnerAddresses Varchar(50)
+
+UPdate Housing_Data 
+Set OwnerAddresses = PARSENAME(REPLACE(OwnerAddress,',','.'),3) 
+
+
+ALTER TABLE Housing_Data
+Add OwnerCity Varchar(50)
+
+Update Housing_Data 
+Set OwnerCity = PARSENAME(REPLACE(OwnerAddress,',','.'),2)
+
+ALTER TABLE Housing_Data
+Add OwnerState Varchar(50)
+
+UPdate Housing_Data 
+Set OwnerState = PARSENAME(REPLACE(OwnerAddress,',','.'),1)
+
+
+------------------------------------------------------------------------
+--EDIT SOLDASVACANT COLUMN FROM 0 & 1 TO YES AND NO
+------------------------------------------------------------------------
+SELECT distinct SOLDASVACANT, Count(Soldasvacant)
+FROM HOUSING_DATA
+GROUP BY SoldAsVacant
+	
+Select Cast(SoldasVac As Varchar(30)),
+CASE 
+WHEN SoldasVac = '0' THEN 'NO'
+WHEN SoldasVac = '1' THEN 'Yes'
+END as SoldasVacant
+from Housing_Data
+
+UPDATE Housing_Data
+SET SoldasVac = CASE
+WHEN SoldasVac = '0' THEN 'NO'
+WHEN SoldasVac = '1' THEN 'Yes'
+ELSE SOLDASVAC
+END
+
+Select Soldasvac from Housing_data
+
+
+------------------------------------------------------------------------
+--REMOVE DUPLICATES
+------------------------------------------------------------------------
+WITH NEW_DATA AS (
+SELECT *,
+ROW_NUMBER() OVER (
+PARTITION BY 
+		ParcelID,
+		PropertyAddress,
+		SalePrice,
+		LegalReference
+	Order by UniqueID
+) as Row_Num
+FROM Housing_Data
+)
+
+DELETE from New_Data
+where Row_Num > 1
+
+
+------------------------------------------------------------------------
+--DELETE UNUSED COLUMN 
+------------------------------------------------------------------------
+ALTER TABLE Housing_Data
+DROP COLUMN PropertyAddress, OwnerAddress,TaxDistrict,SalePrice
